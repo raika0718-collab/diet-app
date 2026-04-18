@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Diet & Budget</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="veggie-alert" class="alert-bar bg-green">
+        🥦 野菜を食べてから10分待つ！
+    </div>
+    
+    <div class="container">
+        <header style="position: relative;">
+            <h1>My Log</h1>
+            <p class="subtitle">32歳・94kg専用モデル</p>
+            <button id="btn-settings" class="btn-icon" style="position: absolute; top: 0; right: 0; background: none; border: none; cursor: pointer; padding: 8px; font-size: 24px; transition: transform 0.2s;">⚙️</button>
+        </header>
+
+        <section class="card summary-card">
+            <h2>Today's PFC</h2>
+            <div class="calories-info">
+                <span id="cal-current">0</span> / <span id="cal-target">2200</span> kcal
+                <div id="cal-diff" class="cal-diff"></div>
+            </div>
+            <div class="pfc-bars">
+                <div class="pfc-item">
+                    <div class="pfc-label" id="label-p">タンパク質(P) 150g</div>
+                    <div class="progress-bar"><div id="bar-p" class="progress bg-blue" style="width: 0%;"></div></div>
+                    <div id="text-p" class="pfc-value">0g</div>
+                </div>
+                <div class="pfc-item">
+                    <div class="pfc-label" id="label-f">脂質(F) 60g</div>
+                    <div class="progress-bar"><div id="bar-f" class="progress bg-yellow" style="width: 0%;"></div></div>
+                    <div id="text-f" class="pfc-value">0g</div>
+                </div>
+                <div class="pfc-item">
+                    <div class="pfc-label" id="label-c">炭水化物(C) 265g</div>
+                    <div class="progress-bar"><div id="bar-c" class="progress bg-red" style="width: 0%;"></div></div>
+                    <div id="text-c" class="pfc-value">0g</div>
+                </div>
+            </div>
+            <div class="guidance">
+                <div id="rice-base-info" style="margin-bottom: 8px; font-size: 13px; color: var(--text-muted); background: #ffffff; padding: 8px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                    🍚 ベースの米(1.5合): P 13.7g / F 2.0g / C 173.5g
+                </div>
+                <p>🎯 おかず等からの残りC枠: <strong id="c-remain-noth-rice" style="font-size:16px;">92.0</strong>g</p>
+                <p id="yuda-recommendation" class="hidden" style="margin-top:12px; padding-top:8px; border-top:1px dashed #cbd5e1;">💡 タンパク質不足の解消に「湯田ヨーグルトga・ra」がおすすめ！</p>
+            </div>
+        </section>
+
+        <section class="card budget-card">
+            <h2>Weekly Budget</h2>
+            <div class="budget-info">
+                <span id="budget-current">0</span> / <span id="budget-target">10,000</span> 円
+            </div>
+            <div class="progress-bar lg"><div id="bar-budget" class="progress bg-green" style="width: 0%;"></div></div>
+            <p id="budget-alert" class="alert-text hidden">⚠️ 予算をオーバーしています！</p>
+        </section>
+
+        <section class="card chart-card">
+            <h2>Weight (7-day Moving Avg)</h2>
+            <div class="chart-container">
+                <canvas id="weightChart"></canvas>
+            </div>
+        </section>
+
+        <section class="card form-card">
+            <h2 id="form-title">Add Log</h2>
+            <div id="bmal1-alert" class="alert-box hidden">
+                ⚠️ 現在22時以降です！BMAL1（脂肪合成タンパク質）のピークタイムのため、食事は控えめに。
+            </div>
+            <form id="log-form">
+                <div class="form-group grid-2">
+                    <div>
+                        <label>日付</label>
+                        <input type="date" id="input-date" required>
+                    </div>
+                    <div>
+                        <label>体重 (kg)</label>
+                        <input type="number" id="input-weight" step="0.1" required>
+                    </div>
+                </div>
+                
+                <!-- Custom Food Adder & Quick Calculations -->
+                <div class="food-adder-card">
+                    <h3 style="margin-bottom:12px; font-size:15px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">🍽️ 食べた物をメモ＆PFC自動加算</h3>
+                    <div class="form-group grid-2" style="margin-bottom:12px;">
+                        <div>
+                            <label>食品を検索・選択</label>
+                            <input type="text" id="food-search" list="food-datalist" placeholder="例: 吉野家の牛丼(並) / 鶏むね肉">
+                            <datalist id="food-datalist"></datalist>
+                        </div>
+                        <div>
+                            <label id="food-amount-label">分量 (g または 個)</label>
+                            <input type="number" id="food-amount" min="1" placeholder="数量">
+                        </div>
+                    </div>
+                    <div class="food-adder-actions">
+                        <div style="display:flex; gap:8px;">
+                            <button type="button" id="btn-add-food" class="btn-secondary">⬇️ 加算(DB)</button>
+                            <button type="button" id="btn-ai-search" class="btn-secondary" style="border-color: #a855f7; color: #a855f7;">✨ AI加算</button>
+                        </div>
+                        <button type="button" id="btn-show-custom-food" class="btn-text">＋マイ食品を登録</button>
+                    </div>
+                    <div id="custom-food-form" class="custom-food-form hidden">
+                        <h4>マイ食品の新規登録</h4>
+                        <input type="text" id="custom-food-name" placeholder="食品名 (例: マイプロテイン)" class="cf-input">
+                        <div class="grid-3" style="margin-top:8px;">
+                            <input type="number" id="custom-food-p" step="0.1" placeholder="タンパク質(P) g" class="cf-input">
+                            <input type="number" id="custom-food-f" step="0.1" placeholder="脂質(F) g" class="cf-input">
+                            <input type="number" id="custom-food-c" step="0.1" placeholder="炭水化物(C) g" class="cf-input">
+                        </div>
+                        <p class="text-xs" style="margin-top:4px;">※上記は全て 100g(ml) または 1個 あたりの数値を入力</p>
+                        <select id="custom-food-unit" class="cf-select">
+                            <option value="g">単位：グラム (100gあたり)</option>
+                            <option value="個">単位：個 (1個あたり)</option>
+                        </select>
+                        <button type="button" id="btn-save-custom-food" class="btn-primary-sm" style="margin-top:8px; width:100%;">登録する</button>
+                    </div>
+                </div>
+
+                <div class="form-group pfc-inputs">
+                    <label>PFC入力 (g)</label>
+                    <div class="grid-3">
+                        <input type="number" id="input-p" min="0" step="0.1" placeholder="タンパク質(P)" required>
+                        <input type="number" id="input-f" min="0" step="0.1" placeholder="脂質(F)" required>
+                        <input type="number" id="input-c" min="0" step="0.1" placeholder="炭水化物(C)" required>
+                    </div>
+                </div>
+                
+                <div class="form-group grid-2">
+                    <div style="display:flex; align-items:center;">
+                        <input type="checkbox" id="input-veggie" style="width:20px; height:20px; margin-right:8px;">
+                        <label for="input-veggie" style="margin-bottom:0; cursor:pointer; font-size:14px;">🥦 食べ順(野菜)10分待機</label>
+                    </div>
+                    <div>
+                        <label>使用金額 (円)</label>
+                        <div style="display:flex; gap:8px;">
+                            <input type="number" id="input-expense" min="0" placeholder="例: 1500" style="flex:1;" required>
+                            <button type="button" id="btn-scan-receipt" class="btn-secondary" style="white-space:nowrap; border-color:#059669; color:#059669; padding: 0 12px;"><span style="font-size:16px;">📸</span> 読取</button>
+                            <input type="file" id="input-receipt-image" accept="image/*" capture="environment" style="display:none;">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>メモ</label>
+                    <textarea id="input-memo" rows="2" placeholder="体調や歩数など"></textarea>
+                </div>
+                
+                <button type="submit" class="btn-submit">保存する</button>
+            </form>
+        </section>
+
+        <section class="card log-list-card">
+            <h2>Recent Logs</h2>
+            <div id="log-list" class="log-list"></div>
+        </section>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 style="font-size:18px; color:var(--primary-dark);">⚙️ アプリ設定</h3>
+                <button type="button" id="btn-close-settings" class="btn-close">×</button>
+            </div>
+            <div class="modal-body" style="max-height: 80vh; overflow-y: auto;">
+                <!-- Goals Settings -->
+                <h4 style="margin-bottom:12px; font-size:15px;">📊 アプリ目標値</h4>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>目標カロリー (kcal)</label>
+                        <input type="number" id="setting-cal" value="2200" style="padding:10px; width:100%; border:1px solid #cbd5e1; border-radius:8px;">
+                    </div>
+                    <div class="form-group">
+                        <label>週間の予算 (円)</label>
+                        <input type="number" id="setting-budget" value="10000" style="padding:10px; width:100%; border:1px solid #cbd5e1; border-radius:8px;">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>目標 PFC (グラム)</label>
+                    <div class="grid-3">
+                        <input type="number" id="setting-p" value="150" placeholder="タンパク質" title="タンパク質" style="padding:10px; width:100%; border:1px solid #cbd5e1; border-radius:8px;">
+                        <input type="number" id="setting-f" value="60" placeholder="脂質" title="脂質" style="padding:10px; width:100%; border:1px solid #cbd5e1; border-radius:8px;">
+                        <input type="number" id="setting-c" value="265" placeholder="炭水化物" title="炭水化物" style="padding:10px; width:100%; border:1px solid #cbd5e1; border-radius:8px;">
+                    </div>
+                </div>
+                <div class="form-group" style="padding-bottom: 20px; border-bottom: 1px dashed var(--border);">
+                    <label>1日のベースの米の量 (合)</label>
+                    <input type="number" id="setting-rice" step="0.5" value="1.5" style="padding:10px; width:100%; border:1px solid #cbd5e1; border-radius:8px;">
+                    <p class="text-xs" style="margin-top:4px;">※おかず以外で摂取する米の目安量です。</p>
+                </div>
+
+                <!-- API Settings -->
+                <h4 style="margin: 20px 0 12px; font-size:15px;">🤖 AI連携設定</h4>
+                <div class="form-group">
+                    <label>Gemini API キー</label>
+                    <input type="text" id="input-api-key" placeholder="AI検索用のAPIキーを入力" autocomplete="off" style="width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+                    <p class="text-xs" style="margin-top: 8px; line-height:1.4;">※キーはご自身のスマホ(localStorage)内にのみ安全に保存されます。<br><a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:var(--primary-dark); text-decoration:underline;">APIキーを無料で取得 (Google AI Studio)</a></p>
+                </div>
+                
+                <div style="text-align: right; margin-top: 24px;">
+                    <button type="button" id="btn-save-settings" class="btn-primary-sm" style="padding:12px 24px;">設定を保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').then(reg => {
+                    console.log('SW registered:', reg);
+                }).catch(err => {
+                    console.log('SW registration failed:', err);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
